@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Nerby — Local Order System</title>
+<style>
+  body{font-family:system-ui,-apple-system;max-width:900px;margin:20px auto;padding:16px;color:#111}
+  h1{color:#FF7A00}
+  nav{display:flex;gap:8px;margin-bottom:14px}
+  button,select,input,textarea{padding:10px;border:1px solid #ddd;border-radius:8px;font-size:15px}
+  button{background:#FF7A00;color:#fff;border:none;cursor:pointer}
+  .hidden{display:none}
+  .box{border:1px solid #eee;padding:14px;border-radius:10px;margin-top:10px}
+  .muted{color:#666;font-size:13px}
+</style>
+</head>
+<body>
+
+<h1>Nerby — Local Order & Shop System</h1>
+<nav>
+  <button onclick="showSection('customer')">Customer Order</button>
+  <button onclick="showSection('shop')">List Your Shop</button>
+</nav>
+
+<!-- CUSTOMER ORDER FORM -->
+<div id="section_customer" class="box">
+  <h2>Order from nearby shop</h2>
+  <label>Naam:</label><input id="cust_name">
+  <label>Phone:</label><input id="cust_phone">
+  <label>Pincode:</label><input id="cust_pincode">
+  <label>Order details:</label><textarea id="cust_order" rows="3"></textarea>
+  <button onclick="findShop()">Find & Order</button>
+  <div id="order_result" style="margin-top:10px"></div>
+</div>
+
+<!-- SHOP REGISTRATION FORM -->
+<div id="section_shop" class="box hidden">
+  <h2>Register your shop on Nerby</h2>
+  <label>Shop Name:</label><input id="shop_name">
+  <label>Owner Name:</label><input id="shop_owner">
+  <label>Phone (WhatsApp):</label><input id="shop_phone">
+  <label>Pincode(s) Served (comma separated):</label><input id="shop_pins" placeholder="208011,208012">
+  <label>Category:</label><select id="shop_cat">
+    <option>Grocery</option><option>Medical</option><option>Bakery</option><option>Other</option>
+  </select>
+  <button onclick="registerShop()">Submit Shop</button>
+  <div id="shop_result" style="margin-top:10px"></div>
+</div>
+
+<script>
+// ====== SAMPLE DATA ======
+let SHOPS = [
+  {id:'S1',name:'Sharma Kirana',phone:'9876500000',pincodes:['208011','208012'],active:true,category:'Grocery'},
+  {id:'S2',name:'Gupta Medical',phone:'9876522222',pincodes:['208011'],active:true,category:'Medical'}
+];
+
+// ====== SECTION SWITCH ======
+function showSection(who){
+  document.getElementById('section_customer').classList.add('hidden');
+  document.getElementById('section_shop').classList.add('hidden');
+  document.getElementById('section_'+who).classList.remove('hidden');
+}
+
+// ====== UTILITIES ======
+function cleanPhone(s){return (s||'').replace(/\D/g,'').slice(-10);}
+function waLink(phone,msg){
+  return `https://wa.me/91${cleanPhone(phone)}?text=${encodeURIComponent(msg)}`;
+}
+function randomID(){return 'S'+Math.floor(Math.random()*1e6);}
+
+// ====== CUSTOMER ORDER ======
+function findShop(){
+  const name = cust_name.value.trim();
+  const phone = cust_phone.value.trim();
+  const pin = cust_pincode.value.trim();
+  const order = cust_order.value.trim();
+  if(!name||!phone||!pin||!order){alert('Please fill all fields.');return;}
+  const matches = SHOPS.filter(s=>s.active && s.pincodes.includes(pin));
+  const box = order_result;
+  box.innerHTML='';
+  if(matches.length===0){
+    box.innerHTML='<p>No shop found for this pincode.</p>';
+    return;
+  }
+  matches.forEach(s=>{
+    const msg=`Order via Nerby:%0A${order}%0AName:${name}%0APhone:${phone}%0APincode:${pin}`;
+    box.innerHTML += `<div style="border:1px solid #eee;padding:10px;margin:6px;border-radius:8px">
+      <strong>${s.name}</strong> (${s.category})<br>
+      <a target="_blank" href="${waLink(s.phone,msg)}"><button>Order on WhatsApp</button></a>
+    </div>`;
+  });
+}
+
+// ====== SHOP REGISTRATION ======
+function registerShop(){
+  const name = shop_name.value.trim();
+  const owner = shop_owner.value.trim();
+  const phone = shop_phone.value.trim();
+  const pins = shop_pins.value.split(',').map(p=>p.trim()).filter(Boolean);
+  const cat = shop_cat.value;
+  if(!name||!owner||!phone||pins.length===0){alert('Fill all fields.');return;}
+  const newShop = {
+    id: randomID(),
+    name, owner, phone,
+    pincodes:pins,
+    category:cat,
+    active:false, // pending approval
+    created:new Date().toISOString()
+  };
+  console.log('New Shop Registration:',newShop);
+
+  // send to Google Sheet webhook here
+  /*
+  fetch('https://script.google.com/macros/s/YOUR_WEBHOOK_ID/exec',{
+    method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(newShop)
+  });
+  */
+
+  shop_result.innerHTML=`<p>✅ Thank you! Your shop <b>${name}</b> has been submitted.
+  You’ll get approval in 24 hrs. Your Shop ID: <b>${newShop.id}</b></p>`;
+}
+</script>
+</body>
+</html>
